@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isReservableDate } from "@/lib/holidays";
 
 // Valor real do sinal em produção: R$50 (5000 centavos). Pode ser sobrescrito
 // via NEXT_PUBLIC_RESERVATION_DEPOSIT_CENTS (ex: em .env.local, para testar o
@@ -13,13 +14,13 @@ export const DEPOSIT_AMOUNT_CENTS =
     : 5000;
 export const DEPOSIT_AMOUNT_BRL = DEPOSIT_AMOUNT_CENTS / 100;
 
-// Terça a domingo, das 8h às 17h — mesmo horário divulgado em Contato.tsx
-const OPEN_WEEKDAYS = [0, 2, 3, 4, 5, 6]; // 0=domingo ... 6=sábado; 1=segunda fica de fora
+// A casa abre das 8h às 17h (Contato.tsx), mas a reserva só pode começar até as 15h.
+// Segundas ficam fechadas, exceto feriados (ver isReservableDate).
 const OPENING_HOUR = 8;
-const CLOSING_HOUR = 17;
+const LAST_RESERVATION_HOUR = 15;
 
 export const TIME_SLOTS = Array.from(
-  { length: CLOSING_HOUR - OPENING_HOUR + 1 },
+  { length: LAST_RESERVATION_HOUR - OPENING_HOUR + 1 },
   (_, i) => `${String(OPENING_HOUR + i).padStart(2, "0")}:00`
 );
 
@@ -50,11 +51,11 @@ export const reservationSchema = z.object({
       today.setHours(0, 0, 0, 0);
       return new Date(`${v}T00:00:00`) >= today;
     }, "Escolha uma data a partir de hoje.")
-    .refine((v) => {
-      const day = new Date(`${v}T00:00:00`).getDay();
-      return OPEN_WEEKDAYS.includes(day);
-    }, "Fechamos às segundas-feiras, exceto feriados. Escolha outro dia."),
-  reservationTime: z.enum(TIME_SLOTS as [string, ...string[]], "Escolha um horário entre 8h e 17h"),
+    .refine(
+      isReservableDate,
+      "Fechamos às segundas-feiras, exceto feriados. Escolha outro dia."
+    ),
+  reservationTime: z.enum(TIME_SLOTS as [string, ...string[]], "Escolha um horário entre 8h e 15h"),
   partySize: z.coerce.number().int("Informe um número inteiro").min(1, "Mínimo de 1 pessoa").max(60, "Para grupos maiores, fale com a gente pelo WhatsApp"),
   environment: z.enum(["interno", "quiosque", "externo"], "Escolha o ambiente"),
   notes: z.string().trim().max(500).optional().or(z.literal("")),

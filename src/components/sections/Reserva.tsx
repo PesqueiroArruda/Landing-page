@@ -14,6 +14,7 @@ import {
   ENVIRONMENT_OPTIONS,
   DEPOSIT_AMOUNT_BRL,
 } from "@/lib/reservations";
+import { isReservableDate } from "@/lib/holidays";
 
 const initialState: CreateReservationState = { status: "idle" };
 
@@ -118,6 +119,15 @@ export default function Reserva() {
                   type="date"
                   required
                   min={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => {
+                    const input = e.currentTarget;
+                    input.setCustomValidity(
+                      input.value && !isReservableDate(input.value)
+                        ? "Fechamos às segundas-feiras, exceto feriados. Escolha outro dia."
+                        : ""
+                    );
+                    input.reportValidity();
+                  }}
                   className={`${inputClassName} max-w-full`}
                 />
                 {fieldError("reservationDate") && (
@@ -129,7 +139,7 @@ export default function Reserva() {
 
               <div className="min-w-0">
                 <label htmlFor="reservationTime" className={labelClassName}>
-                  Horário
+                  Horário (início até 15h)
                 </label>
                 <select
                   id="reservationTime"
